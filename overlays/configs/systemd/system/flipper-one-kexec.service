@@ -1,0 +1,12 @@
+[Unit]
+Description=Report imminent kexec to the Flipper One MCU
+DefaultDependencies=no
+Before=shutdown.target
+ConditionPathExistsGlob=/sys/bus/i2c/drivers/flipper-one-mcu/*/cpustate
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'for f in /sys/bus/i2c/drivers/flipper-one-mcu/*/cpustate; do echo kexec-request > "$f"; done'
+
+[Install]
+WantedBy=kexec.target
