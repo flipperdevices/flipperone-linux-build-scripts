@@ -85,5 +85,9 @@ install -D -m 644 "$SRC/systemd/flipctl.service" "$OUT/lib/systemd/system/flipct
 install -D -m 644 "$SRC/systemd/flipctl.sysusers.conf" "$OUT/lib/sysusers.d/flipctl.conf"
 install -D -m 644 "$SRC/systemd/70-flipctl-devices.rules" \
         "$OUT/lib/udev/rules.d/70-flipctl-devices.rules"
+# flipctl runs outside a login session, where polkit refuses NetworkManager to
+# the user unless a rule grants it.
+install -D -m 644 "$SRC/systemd/50-flipctl-networkmanager.rules" \
+        "$OUT/share/polkit-1/rules.d/50-flipctl-networkmanager.rules"
 
 echo "build-flipctl: staged $(du -sh "$OUT" | cut -f1) in $OUT"
