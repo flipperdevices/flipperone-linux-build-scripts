@@ -2,11 +2,11 @@
     "KPlugin": {
         "Authors": [
             {
-                "Name": "Flipper Devices"
+                "Name": "Flipper FZCO"
             }
         ],
         "Id": "FlipperOne",
-        "License": "Proprietary",
+        "License": "MIT",
         "Name": "FlipperOne"
     },
     "X-KDE-PluginInfo-Name": "FlipperOne"
