@@ -308,6 +308,14 @@ actions:
     description: KDE profile config (sddm autologin, plasma, wallpaper)
     source: overlays/profile-kde
     destination: /
+  # AccountsService keeps its user records private; git only stores 644/755.
+  - action: run
+    description: Make the AccountsService user record private
+    chroot: true
+    command: |
+      set -eu
+      chmod 700 /var/lib/AccountsService/users
+      chmod 600 /var/lib/AccountsService/users/user
   - action: run
     description: Make the KDE desktop the default session on @Desktop
     chroot: true

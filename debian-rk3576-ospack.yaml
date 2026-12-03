@@ -158,7 +158,7 @@ actions:
   - action: run
     description: Add default user "user" with password "user"
     chroot: true
-    command: useradd -s /bin/bash -F -m user &&
+    command: useradd -s /bin/bash -c "Flipper One" -F -m user &&
              echo "user:user" | chpasswd &&
              gpasswd -a user audio &&
              gpasswd -a user bluetooth &&
