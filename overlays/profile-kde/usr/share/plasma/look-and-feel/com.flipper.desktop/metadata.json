@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [ { "Name": "Flipper FZCO" } ],
+        "Description": "Flipper One desktop: stock Breeze Dark with Flipper orange #FF8200",
+        "Id": "com.flipper.desktop",
+        "License": "GPL-2.0-or-later",
+        "Name": "Flipper",
+        "Version": "0.1"
+    },
+    "X-Plasma-APIVersion": "2"
+}

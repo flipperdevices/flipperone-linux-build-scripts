@@ -1,5 +1,5 @@
 [General]
-ColorScheme=BreezeDark
+ColorScheme=FlipperDark
 # kameleon repaints every RGB LED with the accent colour, and flipctl drives the
 # network LEDs. Keeping it from autoloading
 # (kded5rc) is not enough: it is loaded on demand when the session gets a screen,
@@ -7,8 +7,8 @@ ColorScheme=BreezeDark
 DeviceLedsAccentColored=false
 
 [Icons]
-Theme=breeze-dark
+Theme=Flipper
 
 [KDE]
-LookAndFeelPackage=org.kde.breezedark.desktop
+LookAndFeelPackage=com.flipper.desktop
 widgetStyle=Breeze

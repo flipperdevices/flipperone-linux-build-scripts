@@ -1,0 +1,13 @@
+[Icon Theme]
+Name=Flipper
+Comment=Breeze Dark with the Flipper start icon
+Inherits=breeze-dark,breeze,hicolor
+FollowsColorScheme=true
+Directories=places/scalable
+
+[places/scalable]
+Size=48
+MinSize=8
+MaxSize=512
+Context=Places
+Type=Scalable
