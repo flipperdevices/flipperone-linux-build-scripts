@@ -1,0 +1,8 @@
+{
+    "KPlugin": {
+        "Authors": [ { "Name": "Flipper FZCO" } ],
+        "Id": "Flipper",
+        "License": "MIT",
+        "Name": "Flipper (v1)"
+    }
+}

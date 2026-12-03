@@ -2,16 +2,16 @@
 widgetStyle=Breeze
 
 [kdeglobals][General]
-ColorScheme=BreezeDark
+ColorScheme=FlipperDark
 
 [kdeglobals][Icons]
-Theme=breeze-dark
+Theme=Flipper
 
 [plasmarc][Theme]
 name=breeze-dark
 
 [Wallpaper]
-Image=FlipperOne
+Image=Flipper
 
 [kcminputrc][Mouse]
 cursorTheme=breeze_cursors
@@ -21,4 +21,4 @@ library=org.kde.breeze
 theme=Breeze
 
 [KSplash]
-Theme=org.kde.Breeze
+Theme=com.flipper.desktop
