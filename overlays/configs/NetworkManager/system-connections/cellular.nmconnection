@@ -1,0 +1,22 @@
+# Mobile data on the M.2 modem, for any SIM. No APN is set: ModemManager then
+# connects with the one the network hands out at attach (the initial EPS
+# bearer's), so no operator's APN is baked in. A SIM whose network needs a
+# specific APN gets it with: nmcli connection modify cellular gsm.apn <apn>
+# Autoconnect brings data back by itself after a ModemManager restart, a modem
+# reset or a SIM switch. Wi-Fi and Ethernet keep the default route, since NM
+# gives gsm a higher route metric.
+[connection]
+id=cellular
+type=gsm
+autoconnect=true
+
+[gsm]
+
+[ipv4]
+method=auto
+
+[ipv6]
+addr-gen-mode=default
+method=auto
+
+[proxy]
