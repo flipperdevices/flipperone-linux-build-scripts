@@ -176,7 +176,9 @@ mtp_up()
     # config knows storage, umask and the USB keys, and nothing about a user), so the descriptors
     # it has to write are handed over instead: FunctionFS takes uid/gid mount options, and without
     # them the endpoints are root:root 0600.
-    _uid="$(id -u "$MTP_USER" 2>/dev/null)"; _gid="$(id -g "$MTP_USER" 2>/dev/null)"
+    # Empty without such a user, for the root branch below: set -e exits on a failing assignment.
+    _uid="$(id -u "$MTP_USER" 2>/dev/null)" || _uid=
+    _gid="$(id -g "$MTP_USER" 2>/dev/null)" || _gid=
     # The MTP serial and firmware version come from umtprd's config only, so it runs from a copy
     # with this device's serial and the image's build appended.
     _build=$(sed -n 's/^BUILD_ID=//p' /etc/os-release | tr -d '"')
