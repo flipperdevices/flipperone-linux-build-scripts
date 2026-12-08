@@ -50,6 +50,7 @@ actions:
       - file
       - fio
       - firmware-misc-nonfree
+      - firmware-realtek
       - fuse3
       - gcc
       - git
