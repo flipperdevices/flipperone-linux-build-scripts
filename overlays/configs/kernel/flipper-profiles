@@ -1,10 +1,9 @@
 # Flipper One boot profiles -> one BLS entry per profile per kernel.
 #
-# Every bootable session, including the default desktop, is a line below; there is no
-# separate base entry. Each lives in its own btrfs root subvolume (@Desktop, @Minimal,
-# @No-Graphics, @TV-Media-Box, @Router) selected by its OWN `rootflags=subvol=@<name>` (the cmdline no
-# longer carries one). The session (KDE/kodi/router) is baked into each root's
-# default.target; no systemd.unit= needed.
+# Every bootable session is a line below; there is no separate base entry. Each lives in its
+# own btrfs root subvolume (@Basic, @Desktop-Computer, @TV-Media-Box, @Router) selected by its
+# OWN `rootflags=subvol=@<name>` (the cmdline no longer carries one). The session
+# (KDE/kodi/router) is baked into each root's default.target; no systemd.unit= needed.
 #
 # This list is read two ways:
 #   - build: img.yaml sources flipper-bls.sh and emits one entry per line (the fan-out).
@@ -30,18 +29,17 @@
 # Order here = order of the menu BANDS, top to bottom. Each line's position sets a base slot
 # (line #1 -> 900, #2 -> 800, ... step 100) that starts the entry-token (<NN>-flipperos-<subvol>),
 # which leads the .conf filename. U-Boot's bls bootmeth sorts by filename and lists them
-# descending, so line #1 (@Desktop) is the top band and the default. Within a band the factory
-# entry and any in-profile install share the profile's base slot (newest kernel first); a clone
-# gets base+clone-depth (a direct clone 901, a clone of a clone 902, ... origin profile + depth via
-# the btrfs snapshot parent chain), so clones sit just above. Reorder these lines to reorder the
-# menu. (See flipper-bls.sh's emit_entry header for the full scheme.)
+# descending, so line #1 (@Basic) is the top band; the image also marks it to boot by itself.
+# Within a band the factory entry and any in-profile install share the profile's base slot
+# (newest kernel first); a clone gets base+clone-depth (a direct clone 901, a clone of a clone
+# 902, ... origin profile + depth via the btrfs snapshot parent chain), so clones sit just above.
+# Reorder these lines to reorder the menu. (See flipper-bls.sh's emit_entry header for the full scheme.)
 
-desktop|Desktop       |rootflags=subvol=@Desktop       |               |          |Default desktop (KDE/sddm)
-tvbox  |TV Media Box  |rootflags=subvol=@TV-Media-Box  |               |hdmi-cec  |Kodi media-box session
-router |Router        |rootflags=subvol=@Router        |               |          |Wi-Fi router mode
-minimal|Minimal       |rootflags=subvol=@Minimal       |               |          |No desktop (cog kiosk only)
-nogfx  |No Graphics   |rootflags=subvol=@No-Graphics   |               |!rk3576-no-graphics|Headless (VOP/HDMI/GPU off)
-#hdmi4k|HDMI 4K       |dyndbg="file drivers/gpu/drm/rockchip/dw-dp.c +p"|ROCKCHIP_DW_DP|!rk3576-evb1-v10-typec-base rk3576-evb1-v10-typec-hdmi-dp|HDMI 4k (on @Desktop)
-#dp4k  |DP 4K         |dyndbg="file drivers/gpu/drm/rockchip/dw-dp.c +p"|ROCKCHIP_DW_DP|!rk3576-evb1-v10-typec-base rk3576-evb1-v10-typec-dp-hdmi|DisplayPort 4k (on @Desktop)
+basic  |Basic            |rootflags=subvol=@Basic           |               |          |No desktop (cog kiosk only)
+desktop|Desktop Computer |rootflags=subvol=@Desktop-Computer|               |          |KDE desktop (sddm)
+tvbox  |TV Media Box     |rootflags=subvol=@TV-Media-Box    |               |hdmi-cec  |Kodi media-box session
+router |Router           |rootflags=subvol=@Router          |               |          |Wi-Fi router mode
+#hdmi4k|HDMI 4K       |dyndbg="file drivers/gpu/drm/rockchip/dw-dp.c +p"|ROCKCHIP_DW_DP|!rk3576-evb1-v10-typec-base rk3576-evb1-v10-typec-hdmi-dp|HDMI 4k (on @Desktop-Computer)
+#dp4k  |DP 4K         |dyndbg="file drivers/gpu/drm/rockchip/dw-dp.c +p"|ROCKCHIP_DW_DP|!rk3576-evb1-v10-typec-base rk3576-evb1-v10-typec-dp-hdmi|DisplayPort 4k (on @Desktop-Computer)
 #fan   |Fan           |                                |               |!rk3576-evb1-v10-fan-pwm|PWM fan control
 #ncm   |USB NCM       |systemd.wants=usb-ncm-gadget.service|USB_CONFIGFS_NCM USB_F_NCM|usb-ncm|USB NCM Ethernet gadget
