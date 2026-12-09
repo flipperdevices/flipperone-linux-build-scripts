@@ -68,16 +68,16 @@ actions:
 
       # debos has the top level (subvolid=5) mounted here; create subvolumes on it.
       # @stock-snapshots holds the RO golden bases (@<Profile>_<buildid>_stock); @snapshots holds
-      # runtime snapshots. @Minimal_stock (nested under @stock-snapshots) is the common base / build
+      # runtime snapshots. @Basic_stock (nested under @stock-snapshots) is the common base / build
       # target the profiles snapshot from; create @stock-snapshots before nesting it.
       for sv in boot @home @snapshots @stock-snapshots @var-log @var-cache; do
         btrfs subvolume create "$IMAGEMNTDIR/$sv"
       done
-      btrfs subvolume create "$IMAGEMNTDIR/@stock-snapshots/@Minimal_{{ $buildid }}_stock"
+      btrfs subvolume create "$IMAGEMNTDIR/@stock-snapshots/@Basic_{{ $buildid }}_stock"
       umount "$IMAGEMNTDIR"
 
-      # Mount @Minimal_stock at the mount point debos owns, then nest the rest under it.
-      mount -t btrfs -o "{{ $btrfsopts }},subvol=@stock-snapshots/@Minimal_{{ $buildid }}_stock" "$ROOTPART" "$IMAGEMNTDIR"
+      # Mount @Basic_stock at the mount point debos owns, then nest the rest under it.
+      mount -t btrfs -o "{{ $btrfsopts }},subvol=@stock-snapshots/@Basic_{{ $buildid }}_stock" "$ROOTPART" "$IMAGEMNTDIR"
       mkdir -p "$IMAGEMNTDIR/boot" \
                "$IMAGEMNTDIR/home" \
                "$IMAGEMNTDIR/var/log" \
@@ -90,7 +90,7 @@ actions:
   # debos writes the standard root line into /etc/fstab and root=UUID into the cmdline.
   # The root subvolume is NOT baked here: /etc/kernel/cmdline carries only shared facts +
   # policy (root=UUID, console=tty1). The BLS generator supplies rootflags=subvol=
-  # per entry (from flipper-profiles at build, from findmnt at runtime). Deploy into @Minimal_stock.
+  # per entry (from flipper-profiles at build, from findmnt at runtime). Deploy into @Basic_stock.
   - action: filesystem-deploy
     append-kernel-cmdline: {{ $cmdline }}
 
@@ -130,17 +130,17 @@ actions:
     origin: artifacts
     destination: /var/cache/linux-kernel
 
-  # Bake @Minimal's entry-token before the kernel install, so the kernel-install plugin stages the
-  # kernel into /boot/<token>/ instead of the 'debian' fallback. The build root (@Minimal_stock) is
-  # where the plugin reads it; @Minimal inherits it via the snapshot. NN is from flipper-profiles.
+  # Bake @Basic's entry-token before the kernel install, so the kernel-install plugin stages the
+  # kernel into /boot/<token>/ instead of the 'debian' fallback. The build root (@Basic_stock) is
+  # where the plugin reads it; @Basic inherits it via the snapshot. NN is from flipper-profiles.
   - action: run
-    description: Pin @Minimal's kernel entry-token before the kernel install
+    description: Pin @Basic's kernel entry-token before the kernel install
     chroot: true
     command: |
       set -eu
       . /usr/lib/flipper-bls.sh
       mkdir -p /etc/kernel
-      make_token "$(profile_base_nn @Minimal)" @Minimal > /etc/kernel/entry-token
+      make_token "$(profile_base_nn @Basic)" @Basic > /etc/kernel/entry-token
 
   - action: run
     description: Install Linux kernel packages inside the target
@@ -156,7 +156,7 @@ actions:
       apt-get clean
       rm -rf /var/lib/apt/lists/*
 
-  # The kernel-install plugin only wrote @Minimal's entry (the pinned token). Fan the installed
+  # The kernel-install plugin only wrote @Basic's entry (the pinned token). Fan the installed
   # kernel(s) out to every profile: one entry + a reflinked /boot/<token>/ per profile per version
   # (token = <NN>-flipperos-<subvol>, NN from the flipper-profiles order). The shared logic lives in
   # /usr/lib/flipper-bls.sh; this build step is the only fan-out (the plugin handles one root).
@@ -187,6 +187,8 @@ actions:
           _nn="$(printf '%03d' "$((900 - _i * 100))")"
           ENTRY_TOKEN="$(make_token "$_nn" "$_sv")"
           SORT_KEY="$(entry_sort_key "$_sv" "$_nn")"
+          # The first profile boots by itself, which the boot menu marks with a heart.
+          [ "$_i" != 0 ] || SORT_KEY="$(make_sort_key 0 "$(sort_band "$_nn")" "$_sv" 0)"
           remove_entries "$_sv" "$KERNEL_VERSION"; resolve_kernel_paths "$_sv"
           emit_entry "$(trim "$suf")" "$extra" "$(trim "$gate")" "$(trim "$dtbos")"
           _i=$((_i + 1))
@@ -194,85 +196,86 @@ actions:
       done
 
   # Default session for every profile: the no-DE multi-user target, where the cog-seat1
-  # kiosk runs (and @TV's kodi, enabled under multi-user). Only @Desktop overrides this to
-  # graphical.target (for sddm); @Minimal/@Router/@TV all stay on multi-user.
+  # kiosk runs (and @TV's kodi, enabled under multi-user). Only @Desktop-Computer overrides
+  # this to graphical.target (for sddm); @Basic/@Router/@TV all stay on multi-user.
   - action: run
-    description: Set the default boot target to multi-user (only @Desktop overrides)
+    description: Set the default boot target to multi-user (only @Desktop-Computer overrides)
     chroot: true
     command: systemctl set-default multi-user.target
 
   # Stamp the build id into os-release (feeds MOTD, login banner). Done here, not with
-  # debugfs post-image, because the rootfs is btrfs; every profile inherits it from @Minimal_stock.
+  # debugfs post-image, because the rootfs is btrfs; every profile inherits it from @Basic_stock.
   - action: run
     description: Stamp the build id into os-release
     chroot: true
     command: echo BUILD_ID={{ $buildid }} >> /etc/os-release
 
   - action: run
-    description: Stamp @Minimal_stock's factory-origin marker
+    description: Stamp @Basic_stock's factory-origin marker
     chroot: true
     command: |
       set -eu
       . /usr/lib/flipper-btrfs.sh
-      stamp_stock_origin / @Minimal_{{ $buildid }}_stock
+      stamp_stock_origin / @Basic_{{ $buildid }}_stock
 
   # ===========================================================================
   # Stock (RO) bases + per-profile bootable roots.
   #
-  # @Minimal_stock is the RO golden image of the common base. Each profile is a
+  # @Basic_stock is the RO golden image of the common base. Each profile is a
   # WRITABLE snapshot of it (COW: shares the base, only profile packages add new extents),
   # mounted at $IMAGEMNTDIR so standard debos `apt`/`overlay` actions install into it;
   # it is then locked RO and the writable @<profile> bootable root is snapshotted from it.
   # BLS selects a profile via rootflags=subvol=@<profile>. The kernel lives in
-  # @Minimal_stock (installed above), so every profile inherits it via COW. /boot,
+  # @Basic_stock (installed above), so every profile inherits it via COW. /boot,
   # @home and @var-* are separate top-level subvols shared by all profiles.
   #
-  # KDE and TV-Media-Box install their packages (apt) + config (overlay); only @Desktop changes
-  # its default target (to graphical, for sddm); TV/Router/Minimal stay on multi-user.
+  # KDE and TV-Media-Box install their packages (apt) + config (overlay); only
+  # @Desktop-Computer changes its default target (to graphical, for sddm); TV/Router/Basic
+  # stay on multi-user.
   # Router applies only its config overlay (NM AP/WAN + ip-forwarding); no packages needed.
   # ===========================================================================
 
   - action: run
-    description: Lock @Minimal_stock RO and spawn writable @Minimal
+    description: Lock @Basic_stock RO and spawn writable @Basic
     chroot: false
     command: |
       set -eu
       sync
-      ROOTPART="$({{ $rootdev }})"                 # @Minimal_stock is still mounted at $IMAGEMNTDIR
+      ROOTPART="$({{ $rootdev }})"                 # @Basic_stock is still mounted at $IMAGEMNTDIR
       # Mount the btrfs top level at a fixed path and KEEP it mounted for the whole profile
       # sequence: it is our stable handle for `findmnt --target` (device lookup then works in
       # every debos mode, whether or not $IMAGEMNTDIR is mounted) and where the subvols live.
       TOP="${IMAGEMNTDIR%/}.toplevel"
       mkdir -p "$TOP"
       mount -t btrfs -o subvolid=5 "$ROOTPART" "$TOP"
-      # release @Minimal_stock and its nested submounts so it can be locked RO and the profile
+      # release @Basic_stock and its nested submounts so it can be locked RO and the profile
       # factories can mount here
       findmnt -rno TARGET --submounts "$IMAGEMNTDIR" \
         | awk '{ print length, $0 }' | sort -rn | cut -d" " -f2- \
         | while read -r mp; do umount "$mp"; done
-      # @Minimal is a writable snapshot of the golden base, matching every other profile
+      # @Basic is a writable snapshot of the golden base, matching every other profile
       # (each a snapshot of its _stock). Its entry-token, baked before the kernel install,
       # is inherited via the snapshot.
-      btrfs property set "$TOP/@stock-snapshots/@Minimal_{{ $buildid }}_stock" ro true
-      btrfs subvolume snapshot "$TOP/@stock-snapshots/@Minimal_{{ $buildid }}_stock" "$TOP/@Minimal"
+      btrfs property set "$TOP/@stock-snapshots/@Basic_{{ $buildid }}_stock" ro true
+      btrfs subvolume snapshot "$TOP/@stock-snapshots/@Basic_{{ $buildid }}_stock" "$TOP/@Basic"
 
-  # --- @Desktop ------------------------------------------------------------------
+  # --- @Desktop-Computer -----------------------------------------------------
   - action: run
-    description: Snapshot writable @Desktop_stock and mount it
+    description: Snapshot writable @Desktop-Computer_stock and mount it
     chroot: false
     command: |
       set -eu
       TOP="${IMAGEMNTDIR%/}.toplevel"
       ROOTPART="$(findmnt -fn --nofsroot -o SOURCE --target "$TOP")"
-      btrfs subvolume snapshot "$TOP/@stock-snapshots/@Minimal_{{ $buildid }}_stock" "$TOP/@stock-snapshots/@Desktop_{{ $buildid }}_stock"
-      mount -t btrfs -o "{{ $btrfsopts }},subvol=@stock-snapshots/@Desktop_{{ $buildid }}_stock" "$ROOTPART" "$IMAGEMNTDIR"
+      btrfs subvolume snapshot "$TOP/@stock-snapshots/@Basic_{{ $buildid }}_stock" "$TOP/@stock-snapshots/@Desktop-Computer_{{ $buildid }}_stock"
+      mount -t btrfs -o "{{ $btrfsopts }},subvol=@stock-snapshots/@Desktop-Computer_{{ $buildid }}_stock" "$ROOTPART" "$IMAGEMNTDIR"
   - action: run
-    description: Stamp @Desktop_stock's factory-origin marker
+    description: Stamp @Desktop-Computer_stock's factory-origin marker
     chroot: true
     command: |
       set -eu
       . /usr/lib/flipper-btrfs.sh
-      stamp_stock_origin / @Desktop_{{ $buildid }}_stock
+      stamp_stock_origin / @Desktop-Computer_{{ $buildid }}_stock
   - action: apt
     description: KDE desktop packages
     recommends: false        # image is minbase/no-recommends; deps are listed explicitly
@@ -317,25 +320,25 @@ actions:
       chmod 700 /var/lib/AccountsService/users
       chmod 600 /var/lib/AccountsService/users/user
   - action: run
-    description: Make the KDE desktop the default session on @Desktop
+    description: Make the KDE desktop the default session on @Desktop-Computer
     chroot: true
     command: systemctl set-default graphical.target
   - action: run
-    description: Pin @Desktop's kernel entry-token (NN from flipper-profiles)
+    description: Pin @Desktop-Computer's kernel entry-token (NN from flipper-profiles)
     chroot: true
     command: |
       set -eu
       . /usr/lib/flipper-bls.sh
-      make_token "$(profile_base_nn @Desktop)" @Desktop > /etc/kernel/entry-token
+      make_token "$(profile_base_nn @Desktop-Computer)" @Desktop-Computer > /etc/kernel/entry-token
   - action: run
-    description: Lock @Desktop_stock RO and spawn writable @Desktop
+    description: Lock @Desktop-Computer_stock RO and spawn writable @Desktop-Computer
     chroot: false
     command: |
       set -eu
       TOP="${IMAGEMNTDIR%/}.toplevel"
       umount "$IMAGEMNTDIR"
-      btrfs property set "$TOP/@stock-snapshots/@Desktop_{{ $buildid }}_stock" ro true
-      btrfs subvolume snapshot "$TOP/@stock-snapshots/@Desktop_{{ $buildid }}_stock" "$TOP/@Desktop"
+      btrfs property set "$TOP/@stock-snapshots/@Desktop-Computer_{{ $buildid }}_stock" ro true
+      btrfs subvolume snapshot "$TOP/@stock-snapshots/@Desktop-Computer_{{ $buildid }}_stock" "$TOP/@Desktop-Computer"
 
   # --- @TV-Media-Box ---------------------------------------------------------
   - action: run
@@ -345,7 +348,7 @@ actions:
       set -eu
       TOP="${IMAGEMNTDIR%/}.toplevel"
       ROOTPART="$(findmnt -fn --nofsroot -o SOURCE --target "$TOP")"
-      btrfs subvolume snapshot "$TOP/@stock-snapshots/@Minimal_{{ $buildid }}_stock" "$TOP/@stock-snapshots/@TV-Media-Box_{{ $buildid }}_stock"
+      btrfs subvolume snapshot "$TOP/@stock-snapshots/@Basic_{{ $buildid }}_stock" "$TOP/@stock-snapshots/@TV-Media-Box_{{ $buildid }}_stock"
       mount -t btrfs -o "{{ $btrfsopts }},subvol=@stock-snapshots/@TV-Media-Box_{{ $buildid }}_stock" "$ROOTPART" "$IMAGEMNTDIR"
   - action: run
     description: Stamp @TV-Media-Box_stock's factory-origin marker
@@ -462,7 +465,7 @@ actions:
       set -eu
       TOP="${IMAGEMNTDIR%/}.toplevel"
       ROOTPART="$(findmnt -fn --nofsroot -o SOURCE --target "$TOP")"
-      btrfs subvolume snapshot "$TOP/@stock-snapshots/@Minimal_{{ $buildid }}_stock" "$TOP/@stock-snapshots/@Router_{{ $buildid }}_stock"
+      btrfs subvolume snapshot "$TOP/@stock-snapshots/@Basic_{{ $buildid }}_stock" "$TOP/@stock-snapshots/@Router_{{ $buildid }}_stock"
       mount -t btrfs -o "{{ $btrfsopts }},subvol=@stock-snapshots/@Router_{{ $buildid }}_stock" "$ROOTPART" "$IMAGEMNTDIR"
   - action: run
     description: Stamp @Router_stock's factory-origin marker
@@ -471,7 +474,7 @@ actions:
       set -eu
       . /usr/lib/flipper-btrfs.sh
       stamp_stock_origin / @Router_{{ $buildid }}_stock
-  # @Router needs no packages beyond Minimal (NetworkManager + dnsmasq-base + wpa_supplicant
+  # @Router needs no packages beyond Basic (NetworkManager + dnsmasq-base + wpa_supplicant
   # are common); it just adds the AP/WAN connections + ip-forwarding via the overlay. Its
   # default session stays multi-user (inherited); NM autoconnect brings the router up.
   - action: overlay
@@ -499,55 +502,18 @@ actions:
       btrfs property set "$TOP/@stock-snapshots/@Router_{{ $buildid }}_stock" ro true
       btrfs subvolume snapshot "$TOP/@stock-snapshots/@Router_{{ $buildid }}_stock" "$TOP/@Router"
 
-  # --- @No-Graphics ----------------------------------------------------------
-  # Headless @Minimal: same userspace, no extra packages. The graphics pipeline (VOP/HDMI/
-  # DP/GPU) is powered off entirely by the rk3576-no-graphics DT overlay its BLS entry applies
-  # (dtbos column), so it only needs its own root subvol + pinned entry-token.
-  - action: run
-    description: Snapshot writable @No-Graphics_stock and mount it
-    chroot: false
-    command: |
-      set -eu
-      TOP="${IMAGEMNTDIR%/}.toplevel"
-      ROOTPART="$(findmnt -fn --nofsroot -o SOURCE --target "$TOP")"
-      btrfs subvolume snapshot "$TOP/@stock-snapshots/@Minimal_{{ $buildid }}_stock" "$TOP/@stock-snapshots/@No-Graphics_{{ $buildid }}_stock"
-      mount -t btrfs -o "{{ $btrfsopts }},subvol=@stock-snapshots/@No-Graphics_{{ $buildid }}_stock" "$ROOTPART" "$IMAGEMNTDIR"
-  - action: run
-    description: Stamp @No-Graphics_stock's factory-origin marker
-    chroot: true
-    command: |
-      set -eu
-      . /usr/lib/flipper-btrfs.sh
-      stamp_stock_origin / @No-Graphics_{{ $buildid }}_stock
-  - action: run
-    description: Pin @No-Graphics's kernel entry-token (NN from flipper-profiles)
-    chroot: true
-    command: |
-      set -eu
-      . /usr/lib/flipper-bls.sh
-      make_token "$(profile_base_nn @No-Graphics)" @No-Graphics > /etc/kernel/entry-token
-  - action: run
-    description: Lock @No-Graphics_stock RO and spawn writable @No-Graphics
-    chroot: false
-    command: |
-      set -eu
-      TOP="${IMAGEMNTDIR%/}.toplevel"
-      umount "$IMAGEMNTDIR"
-      btrfs property set "$TOP/@stock-snapshots/@No-Graphics_{{ $buildid }}_stock" ro true
-      btrfs subvolume snapshot "$TOP/@stock-snapshots/@No-Graphics_{{ $buildid }}_stock" "$TOP/@No-Graphics"
-
-  # Export each _stock as versioned send streams (receive-snapshot format). @Minimal is the
+  # Export each _stock as versioned send streams (receive-snapshot format). @Basic is the
   # common base and the only profile sent in FULL (_pack.zst); every other profile ships only
   # its INCREMENTAL against it (_inc_pack.zst), so the base is published once per build instead
-  # of once per profile. Receiving a profile therefore needs its @Minimal parent first. @home
+  # of once per profile. Receiving a profile therefore needs its @Basic parent first. @home
   # (shared across profiles, version-independent) is exported as a FULL stream.
   - action: run
-    description: Export @Minimal as a full send stream, every other _stock as an incremental, plus @home
+    description: Export @Basic as a full send stream, every other _stock as an incremental, plus @home
     chroot: false
     command: |
       set -eu
       TOP="${IMAGEMNTDIR%/}.toplevel"
-      MIN="@Minimal_{{ $buildid }}_stock"
+      MIN="@Basic_{{ $buildid }}_stock"
       for s in "$TOP"/@stock-snapshots/@*_stock; do
         [ -d "$s" ] || continue
         name=$(basename "$s")
@@ -563,15 +529,15 @@ actions:
       btrfs send "$TOP/@home" | zstd -T0 -{{ $packlevel }} -o "$ARTIFACTDIR/home_{{ $buildid }}_pack.zst"
       btrfs property set "$TOP/@home" ro false
 
-  # Unmount the top level and remount @Minimal at the mountpoint debos owns, so its
+  # Unmount the top level and remount @Basic at the mountpoint debos owns, so its
   # image-partition Cleanup can unmount it and detach the loop. (The profile builds left
   # $IMAGEMNTDIR unmounted, and the lingering top-level mount would hold the loop busy.)
   - action: run
-    description: Unmount the top level and remount @Minimal for debos cleanup
+    description: Unmount the top level and remount @Basic for debos cleanup
     chroot: false
     command: |
       set -eu
       TOP="${IMAGEMNTDIR%/}.toplevel"
       ROOTPART="$(findmnt -fn --nofsroot -o SOURCE --target "$TOP")"
       umount "$TOP"; rmdir "$TOP"
-      mount -t btrfs -o "{{ $btrfsopts }},subvol=@Minimal" "$ROOTPART" "$IMAGEMNTDIR"
+      mount -t btrfs -o "{{ $btrfsopts }},subvol=@Basic" "$ROOTPART" "$IMAGEMNTDIR"
