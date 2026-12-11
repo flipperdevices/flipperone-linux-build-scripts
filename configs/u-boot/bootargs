@@ -1,2 +1,2 @@
 CONFIG_USE_BOOTARGS=y
-CONFIG_BOOTARGS="console=ttyS0,1500000n8 quiet driver_async_probe=rk_gmac-dwmac,leds-gpio"
+CONFIG_BOOTARGS="console=ttyS0,1500000n8 earlycon loglevel=8 printk.time=1 driver_async_probe=rk_gmac-dwmac,leds-gpio"
