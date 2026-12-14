@@ -27,6 +27,13 @@ actions:
     description: Load the ospack archive
     file: debian-ospack.tar.zst
 
+  # flipctl is built apart from the ospack, by build-flipctl.sh, and its archive is
+  # relative to the prefix it lands in.
+  - action: unpack
+    description: Load the flipctl overlay
+    file: flipctl-overlay.tar.zst
+    destdir: usr
+
   # debos formats btrfs (default flags, random FSUUID), mounts the top level at
   # $IMAGEMNTDIR, and records the standard root fstab line + root=UUID.
   # fsck:false -> passno 0 (no boot-time fsck for btrfs).

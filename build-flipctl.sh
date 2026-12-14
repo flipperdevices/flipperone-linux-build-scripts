@@ -1,10 +1,11 @@
 #!/bin/bash
-# build-flipctl.sh [<checkout> [<staging dir>]] - build flipctl for the image.
+# build-flipctl.sh - build flipctl for the image, as $IMG_OUT/flipctl-overlay.tar.zst.
 #
-# Stages the tree the ospack overlays onto /usr: bin/flipctl, its remote-view assets
-# under share/flipctl, and the four files the repository ships in systemd/, which are
-# the unit and the three things it cannot start without. Called by build-ospack.sh once
-# it has the checkout.
+# The archive holds what the rootfs unpacks onto /usr after the ospack, relative to that
+# prefix: bin/flipctl, its remote-view assets under share/flipctl, and the four files the
+# repository ships in systemd/, which are the unit and the three things it cannot start
+# without.
+# build-rootfs-img.sh runs this when the archive is missing, as it does build-ospack.sh.
 #
 # No apps. The image ships none: flipctl's app manager lists what the catalogue offers
 # and downloads what somebody asks for, into the user's own Apps folder. That replaced
@@ -15,17 +16,21 @@
 # Native on an arm64 builder, cross anywhere else. Nothing here links a C library (EGL
 # and GBM are dlopened, wayland-client uses its Rust backend, slint renders in software),
 # so a cross build needs the aarch64 std and a linker and nothing else.
+: "${IMG_OUT:=out}"
+: "${KEEP_SRC:=no}"
 : "${FLIPCTL_DIR:=src/flipctl}"
 : "${FLIPCTL_OUT:=prebuilt/flipctl}"
+: "${FLIPCTL_GIT:=https://github.com/flipperdevices/flipctl-slint.git}"
+: "${FLIPCTL_BRANCH:=dev}"
 : "${FLIPCTL_FEATURES:=device,slint,remote,wayland,gpu}"
 
-set -e
+set -eo pipefail
 
-SRC=${1:-$FLIPCTL_DIR}
-OUT=${2:-$FLIPCTL_OUT}
+SRC=$FLIPCTL_DIR
+OUT=$FLIPCTL_OUT
 PKG=flipctl
+ARCHIVE=$IMG_OUT/flipctl-overlay.tar.zst
 
-[ -d "$SRC" ] || { echo "build-flipctl: no checkout at $SRC" >&2; exit 1; }
 command -v cargo >/dev/null || { echo "build-flipctl: cargo not found" >&2; exit 1; }
 
 # slint 1.17.1 sets the floor. An older cargo gets there through the resolver instead,
@@ -57,19 +62,26 @@ if [ "$(uname -m)" != aarch64 ]; then
         }
 fi
 
+# The checkout, fetched as build-ospack.sh fetches its repositories: KEEP_SRC=no clones
+# afresh, update pulls, anything else uses what is there.
+case "${KEEP_SRC}" in
+        update) if [ -d "$SRC" ]; then git -C "$SRC" pull; fi ;;
+        no) rm -rf "$SRC" ;;
+esac
+[ -d "$SRC" ] || git clone --depth 1 -b "$FLIPCTL_BRANCH" "$FLIPCTL_GIT" "$SRC"
+
 # cargo install builds and places the binary in one step, and --root makes the staging
-# tree what it installs into: bin/flipctl, already the install layout, so the ospack
-# overlays it and moves nothing afterwards. --no-track keeps the .crates.toml it would
-# leave beside it out of a tree that becomes /usr, --target-dir keeps the build cache in
-# the checkout rather than the temporary directory cargo install builds in and throws
-# away, and --locked pins what cargo build would: this is the one cargo command that
-# ignores a lockfile unless told not to.
+# tree what it installs into: bin/flipctl, already the install layout. --no-track
+# keeps the .crates.toml it would leave beside it out of a tree that becomes /usr,
+# --target-dir keeps the build cache in the checkout rather than the temporary directory
+# cargo install builds in and throws away, and --locked pins what cargo build would:
+# this is the one cargo command that ignores a lockfile unless told not to.
 rm -rf "$OUT"
 cargo install --path "$SRC/bin/$PKG" --root "$OUT" --no-track --locked \
         --target-dir "$SRC/target" "${TARGET_ARG[@]}" --features "$FLIPCTL_FEATURES"
 # The browser view's own files: the device photo it draws the panel into.
 mkdir -p "$OUT/share/flipctl/assets"
-cp -a "$SRC/crates/flipper-ui/assets/remote" "$OUT/share/flipctl/assets/remote"
+cp -R "$SRC/crates/flipper-ui/assets/remote" "$OUT/share/flipctl/assets/remote"
 
 # The unit ships from the repository, not a copy in overlays/, so a deploy from a
 # checkout restarts the same unit the image boots.
@@ -90,4 +102,13 @@ install -D -m 644 "$SRC/systemd/70-flipctl-devices.rules" \
 install -D -m 644 "$SRC/systemd/50-flipctl-networkmanager.rules" \
         "$OUT/share/polkit-1/rules.d/50-flipctl-networkmanager.rules"
 
-echo "build-flipctl: staged $(du -sh "$OUT" | cut -f1) in $OUT"
+# Modes fixed rather than taken from the checkout, owners root, times the commit's and
+# entries sorted, so one binary always packs to one archive.
+find "$OUT" -type d -exec chmod 755 {} +
+find "$OUT/share" -type f -exec chmod 644 {} +
+mkdir -p "$IMG_OUT"
+tar -C "$OUT" --sort=name --owner=0 --group=0 --numeric-owner \
+        --mtime="@$(git -C "$SRC" log -1 --format=%ct)" -cf - . \
+        | zstd -q -T0 -12 -f -o "$ARCHIVE"
+
+echo "build-flipctl: $ARCHIVE, $(du -h "$ARCHIVE" | cut -f1), flipctl $(git -C "$SRC" rev-parse --short=12 HEAD)"

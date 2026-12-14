@@ -3,7 +3,6 @@
 {{ $gitinfo := or .gitinfo "unknown" }}
 {{ $testsdir := or .testsdir "prebuilt/tests" }}
 {{ $btrfstoolsdir := or .btrfstoolsdir "prebuilt/btrfs-tools" }}
-{{ $flipctldir := or .flipctldir "prebuilt/flipctl" }}
 
 architecture: arm64
 
@@ -276,11 +275,6 @@ actions:
     description: Overlay the btrfs boot-assessment unit
     source: {{ $btrfstoolsdir }}/systemd
     destination: /usr/lib/systemd/system
-
-  - action: overlay
-    description: Overlay flipctl and its remote-view assets
-    source: {{ $flipctldir }}
-    destination: /usr
 
   - action: overlay
     description: Overlay our usr/share files
