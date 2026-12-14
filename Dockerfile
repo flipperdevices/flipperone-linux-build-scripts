@@ -53,7 +53,7 @@ RUN apt-get install -y \
     libostree-dev \
     fakemachine
 
-# Rust for zeekstd below and for flipctl during the ospack build, from backports rather
+# Rust for zeekstd below and for build-flipctl.sh, from backports rather
 # than trixie: slint 1.17.1 wants rustc 1.92 and trixie has 1.85. libstd-rust-dev:arm64
 # is the standard library for the target, which is what lets build-flipctl.sh cross-build
 # on an amd64 builder.

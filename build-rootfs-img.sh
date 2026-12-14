@@ -27,6 +27,10 @@ if [ ! -f "$IMG_OUT"/debian-ospack.tar.zst -o "$UPDATE_OSPACK" ]; then
 	./build-ospack.sh
 fi
 
+if [ ! -f "$IMG_OUT"/flipctl-overlay.tar.zst -o "$UPDATE_FLIPCTL" ]; then
+	./build-flipctl.sh
+fi
+
 rm -rf "$IMG_OUT"/linux_tmp
 mkdir -p "$IMG_OUT"/linux_tmp
 cp -r "$LINUX_OUT"/* "$IMG_OUT"/linux_tmp
