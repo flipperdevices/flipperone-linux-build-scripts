@@ -35,7 +35,7 @@ Build scripts (run them in order):
 | `build-images.sh` | Assembles complete GPT disk images for all boards you've built bootloaders for; calls `build-rootfs-img.sh` to build the root filesystem if it doesn't exist yet |
 | `build-rootfs-img.sh` | Runs debos on `debian-rk3576-img.yaml` to install the kernel into a partitioned image, then zeekstd-compresses it; builds the ospack and the flipctl overlay first if they are missing (`UPDATE_OSPACK`, `UPDATE_FLIPCTL` rebuild them) |
 | `build-ospack.sh` | Runs mmdebstrap via debos (`debian-rk3576-ospack.yaml`) to build the Debian root filesystem tarball |
-| `build-flipctl.sh` | Builds flipctl (the panel UI) from `flipctl-slint` for arm64, natively or cross, and packs `/usr/bin/flipctl`, its remote-view assets, its unit and the sysusers, udev and polkit files the unit needs into `flipctl-overlay.tar.zst`, which the rootfs unpacks after the ospack; no apps ship, they are installed from the catalogue; called by `build-rootfs-img.sh` when the archive is missing |
+| `build-flipctl.sh` | Builds flipctl (the panel UI) from `flipctl` for arm64, natively or cross, and packs `/usr/bin/flipctl`, its remote-view assets, its unit and the sysusers, udev and polkit files the unit needs into `flipctl-overlay.tar.zst`, which the rootfs unpacks after the ospack; no apps ship, they are installed from the catalogue; called by `build-rootfs-img.sh` when the archive is missing |
 
 Other directories:
 

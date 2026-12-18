@@ -20,7 +20,7 @@
 : "${KEEP_SRC:=no}"
 : "${FLIPCTL_DIR:=src/flipctl}"
 : "${FLIPCTL_OUT:=prebuilt/flipctl}"
-: "${FLIPCTL_GIT:=https://github.com/flipperdevices/flipctl-slint.git}"
+: "${FLIPCTL_GIT:=https://github.com/flipperdevices/flipctl.git}"
 : "${FLIPCTL_BRANCH:=dev}"
 : "${FLIPCTL_FEATURES:=device,slint,remote,wayland,gpu}"
 
