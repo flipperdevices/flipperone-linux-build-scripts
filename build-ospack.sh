@@ -1,10 +1,6 @@
 #!/bin/bash
 : "${IMG_OUT:=out}"
-: "${TESTS_DIR:=src/tests}"
 : "${KEEP_SRC:=no}"
-: "${TESTS_OUT:=prebuilt/tests}"
-: "${TESTS_GIT:=https://github.com/flipperdevices/rk3576-linux-tests.git}"
-: "${TESTS_BRANCH:=dev}"
 : "${BTRFS_TOOLS_DIR:=src/btrfs-tools}"
 : "${BTRFS_TOOLS_OUT:=prebuilt/btrfs-tools}"
 : "${BTRFS_TOOLS_GIT:=https://github.com/flipperdevices/flipperos-btrfs-tools.git}"
@@ -46,7 +42,6 @@ stage_repo() { # $1 = checkout  $2 = url  $3 = branch  $4 = staging dir
 
 mkdir -p "$IMG_OUT"
 
-stage_repo "${TESTS_DIR}" "${TESTS_GIT}" "${TESTS_BRANCH}" "${TESTS_OUT}"
 stage_repo "${BTRFS_TOOLS_DIR}" "${BTRFS_TOOLS_GIT}" "${BTRFS_TOOLS_BRANCH}" "${BTRFS_TOOLS_OUT}"
 
 if [ -c /dev/kvm -a -w /dev/kvm ]; then
@@ -62,4 +57,4 @@ else
         DEBOS="sudo debos --disable-fakemachine"
 fi
 
-$DEBOS --artifactdir="$IMG_OUT" -t gitinfo:"$GIT_INFO" -t testsdir:"${TESTS_OUT}" -t btrfstoolsdir:"${BTRFS_TOOLS_OUT}" debian-rk3576-ospack.yaml
+$DEBOS --artifactdir="$IMG_OUT" -t gitinfo:"$GIT_INFO" -t btrfstoolsdir:"${BTRFS_TOOLS_OUT}" debian-rk3576-ospack.yaml

@@ -1,7 +1,6 @@
 {{ $suite := or .suite "trixie" }}
 {{ $variant := or .variant "minbase" }}
 {{ $gitinfo := or .gitinfo "unknown" }}
-{{ $testsdir := or .testsdir "prebuilt/tests" }}
 {{ $btrfstoolsdir := or .btrfstoolsdir "prebuilt/btrfs-tools" }}
 
 architecture: arm64
@@ -305,16 +304,6 @@ actions:
     description: Switch to upstream signed regulatory.db
     chroot: true
     command: update-alternatives --set regulatory.db /lib/firmware/regulatory.db-upstream
-
-  - action: overlay
-    description: Copy test suite into the target
-    source: {{ $testsdir }}
-    destination: /flipperone-testing
-
-  - action: run
-    description: Make test suite writable for all users
-    chroot: true
-    command: chmod -R o+w /flipperone-testing
 
   - action: apt
     packages:
