@@ -1,0 +1,60 @@
+name: Test device tree overlays
+
+on:
+  pull_request:
+    paths:
+      - build-dtbo.sh
+      - .github/workflows/test-dtbo.yml
+  push:
+    paths:
+      - build-dtbo.sh
+      - .github/workflows/test-dtbo.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test-dtbo:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install device tree tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cpp device-tree-compiler
+
+      - name: Compile a base tree with one exported symbol
+        run: |
+          dtc -@ -I dts -O dtb -o base.dtb <<'EOF'
+          /dts-v1/;
+          / {
+              panel: display { status = "disabled"; };
+          };
+          EOF
+
+      - name: Build and apply an overlay targeting the panel
+        run: |
+          cat > enable.dts <<'EOF'
+          /dts-v1/;
+          /plugin/;
+          &panel { status = "okay"; };
+          EOF
+          ./build-dtbo.sh . enable.dts out base.dtb
+          fdtoverlay -i base.dtb -o merged.dtb out/enable.dtbo
+          test "$(fdtget merged.dtb /display status)" = okay
+
+      - name: Reject an overlay and identify the missing symbol
+        run: |
+          cat > invalid.dts <<'EOF'
+          /dts-v1/;
+          /plugin/;
+          &missing_panel { status = "okay"; };
+          EOF
+          if ./build-dtbo.sh . invalid.dts out base.dtb >invalid.log 2>&1; then
+            echo "Expected the missing panel reference to be rejected"
+            exit 1
+          fi
+          cat invalid.log
+          grep -Fq 'symbols not present in base DTB' invalid.log
+          grep -Fxq '  - missing_panel' invalid.log
