@@ -2,7 +2,7 @@
 {{ $imagesize  := or .imagesize  "4GiB" }}
 {{ $kerneldir  := or .kerneldir  "prebuilt/linux" }}
 # cmdline: shared facts + policy only. The BLS generator adds the per-entry rootflags=subvol=
-# and the serial consoles (console=ttyS0/ttyS4/fbcon or ttyFIQ0, per kernel config).
+# and the serial consoles (console=ttyS0/ttyS4 or ttyFIQ0, per kernel config).
 {{ $cmdline    := or .cmdline    "console=tty1" }}
 {{ $fslabel    := or .fslabel    "flipperos" }}
 # btrfsopts: fs-wide mount options. ssd is FORCED (loopback/eMMC isn't reliably
